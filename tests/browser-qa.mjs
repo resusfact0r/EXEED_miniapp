@@ -212,7 +212,7 @@ try {
     assert.equal(await page.$eval('.map-pin[aria-label="Показать раздел: Двигатель"]', (pin) => pin.getAttribute('aria-pressed')), 'true');
   }));
 
-  await scenario('the car follows a mouse drag and its rear light bar joins both corners', () => fixture({}, async (page) => {
+  await scenario('the car follows a mouse drag, the rear light bar joins both corners and the mirrors face back', () => fixture({}, async (page) => {
     await ready(page);
     await page.addStyleTag({ content: '.car-orbit-canvas { width: 600px !important }' });
     await page.click('.car-view-controls button:nth-child(2)');
@@ -224,9 +224,25 @@ try {
     const picture = () => page.$eval(canvas, (element) => element.toDataURL());
     const waitForPicture = (expected) => page.waitForFunction((expected) => document.querySelector('.car-orbit-canvas').toDataURL() === expected, {}, expected);
     const left = '[aria-label="Повернуть влево"]';
+    async function turn(button) {
+      const previous = await picture();
+      await page.click(button);
+      await page.waitForFunction((image) => document.querySelector('.car-orbit-canvas').toDataURL() !== image, {}, previous);
+    }
+    const reflections = () => page.$eval(canvas, (element) => {
+      const { width, height } = element;
+      const { data } = element.getContext('2d').getImageData(0, 0, width, height);
+      const illuminated = [0, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] === 217 && data[i + 1] === 243 && data[i + 2] === 255 && data[i + 3] === 255) {
+          const x = (i / 4) % width;
+          illuminated[x < width / 2 ? 0 : 1]++;
+        }
+      }
+      return illuminated;
+    });
     const start = await picture();
-    await page.click(left);
-    await page.waitForFunction((image) => document.querySelector('.car-orbit-canvas').toDataURL() !== image, {}, start);
+    await turn(left);
     const side = await picture();
     await page.click('.car-orbit-controls button:nth-child(2)');
     await waitForPicture(start);
@@ -245,9 +261,7 @@ try {
     await waitForPicture(start);
 
     for (let step = 1; step <= 5; step++) {
-      const previous = await picture();
-      await page.click(left);
-      await page.waitForFunction((image) => document.querySelector('.car-orbit-canvas').toDataURL() !== image, {}, previous);
+      await turn(left);
       if (step < 3) continue;
       const lamp = await page.$eval(canvas, (element) => {
         const { width, height } = element;
@@ -267,7 +281,14 @@ try {
       });
       assert.ok(lamp.span > 100);
       assert.equal(lamp.lit, lamp.span, `rear lights should be continuous at ${30 - step * 30}°`);
+      if (step === 4) assert.ok((await reflections()).every((pixels) => pixels > 10), 'both mirrors reflect from the rear');
     }
+    await page.click('.car-orbit-controls button:nth-child(2)');
+    await waitForPicture(start);
+    const right = '[aria-label="Повернуть вправо"]';
+    await turn(right);
+    await turn(right);
+    assert.deepEqual(await reflections(), [0, 0], 'the glass is hidden behind both mirror housings from the front');
   }));
 
   await scenario('engine and mirrors keep independent colors on the rotating mesh, in profile and on reload', () => fixture({ mode: 'live', path: '/?web=1&view=3d&category=engine,mirrors' }, async (page) => {
