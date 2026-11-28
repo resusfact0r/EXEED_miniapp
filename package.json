@@ -17,7 +17,8 @@
     "predev": "node scripts/build-web-catalog.mjs",
     "test:web": "node --test tests/web-catalog.test.mjs tests/basket.test.mjs",
     "test:bundle": "node --experimental-vm-modules --test tests/bundle-startup.test.mjs",
-    "test:browser": "node tests/browser-qa.mjs"
+    "test:browser": "node tests/browser-qa.mjs",
+    "render:car-profile": "node scripts/render-car-profile.mjs"
   },
   "dependencies": {
     "@telegram-apps/sdk-react": "^3.3.1",

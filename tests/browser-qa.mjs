@@ -160,6 +160,54 @@ try {
     }));
   }
 
+  await scenario('fixed side view shows the joined rear light and mirror glass and matches the filtered view', () => fixture({}, async (page, state) => {
+    await ready(page);
+    await page.waitForFunction(() => document.querySelector('img.vehicle')?.naturalWidth === 900);
+    assert.equal(state.orbitRequests, 0);
+    const poster = await page.$eval('img.vehicle', (image) => {
+      const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+      const lightColumns = new Set();
+      let glassPixels = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
+        if (a < 240) continue;
+        const x = (i / 4) % canvas.width, y = Math.floor(i / 4 / canvas.width);
+        if (x < 350 && r > 130 && r > g + 32 && r > b + 24) lightColumns.add(x);
+        if (x >= 590 && x < 630 && y >= 90 && y < 128 && r >= 202 && r <= 231 && g >= 230 && b >= 244 && g - r >= 12) glassPixels++;
+      }
+      const span = Math.max(...lightColumns) - Math.min(...lightColumns) + 1;
+      return { path: new URL(image.currentSrc).pathname, span, missing: span - lightColumns.size, glassPixels };
+    });
+    assert.match(poster.path, /\/assets\/car-profile-[\w-]+\.webp$/);
+    assert.ok(poster.span > 180 && poster.missing <= 2, 'the lamp wraps continuously around the liftgate');
+    assert.ok(poster.glassPixels > 15, 'the near mirror shows its glass from this angle');
+    await page.click('.categories [data-part="body"]');
+    await page.waitForFunction(async (src) => {
+      const fixedView = document.querySelector('.car-profile');
+      if (!fixedView) return false;
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      const { width, height } = fixedView;
+      const preview = new OffscreenCanvas(width, height).getContext('2d');
+      preview.drawImage(image, 0, 0, width, height);
+      const rendered = fixedView.getContext('2d').getImageData(0, 0, width, height).data;
+      const reference = preview.getImageData(0, 0, width, height).data;
+      let silhouette = 0, overlap = 0;
+      for (let i = 3; i < reference.length; i += 4) {
+        const painted = rendered[i] > 192, expected = reference[i] > 192;
+        if (painted || expected) silhouette++;
+        if (painted && expected) overlap++;
+      }
+      return silhouette > 0 && overlap / silhouette > .98;
+    }, {}, poster.path);
+    await page.click('.categories button:first-child');
+    await page.waitForFunction((src) => document.querySelector('img.vehicle')?.src.endsWith(src), {}, poster.path);
+  }));
+
   await scenario('3D car loads on demand, makes a full turn and keeps mobile category selection', () => fixture({ width: 320, height: 780, mobile: true }, async (page, state) => {
     await ready(page);
     await page.addStyleTag({ content: '.car-orbit-canvas { width: 264px !important }' });
