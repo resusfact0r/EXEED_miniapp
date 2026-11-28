@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { drawCar } from './carModel';
+import { drawCar, drawCarProfile } from './carModel';
+import carProfileUrl from './assets/car-profile.webp';
 import './carOrbit.css';
 
 const fullTurn = Math.PI * 2;
@@ -35,7 +36,9 @@ export function CarOrbit({ selected, profile = false }: { selected: string[]; pr
     let height = 0;
     function paint() {
       frame = null;
-      if (width > 0 && height > 0 && context) drawCar(context, width, height, profile ? 0 : yaw.current, selectedRef.current, profile);
+      if (!width || !height || !context) return;
+      if (profile) drawCarProfile(context, width, height, selectedRef.current);
+      else drawCar(context, width, height, yaw.current, selectedRef.current);
     }
     schedule.current = () => {
       if (frame === null) frame = requestAnimationFrame(paint);
@@ -86,7 +89,7 @@ export function CarOrbit({ selected, profile = false }: { selected: string[]; pr
     if (pointer.current?.id === event.pointerId) pointer.current = null;
   }
 
-  if (profile && !available) return <img className="vehicle" src={`${import.meta.env.BASE_URL}car-profile.webp`} alt="Автомобиль сбоку"/>;
+  if (profile && !available) return <img className="vehicle" src={carProfileUrl} alt="Автомобиль сбоку, видна задняя часть"/>;
   if (profile) return <canvas className="vehicle car-profile" ref={canvasRef} role="img" aria-label="Выбранные узлы на боковой схеме"/>;
   if (!available) return <p className="car-orbit-status" role="status">3D недоступно. Узел можно выбрать на боковой схеме.</p>;
 

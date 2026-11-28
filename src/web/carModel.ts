@@ -238,16 +238,21 @@ function mirrorGlass(c: Context, highlighted: boolean) {
   panel(c, 'M-10 2 L-6 4.3 L4 5 L10 2.6 L5 2.1 L-8 1.2Z', '#d9f3ff');
 }
 
+export function drawCarProfile(c: Context, width: number, height: number, selected: string[] = []) {
+  // Keep the side doors in view while exposing the liftgate and mirror glass.
+  drawCar(c, width, height, -Math.PI / 5, selected, true);
+}
+
 export function drawCar(c: Context, width: number, height: number, yaw: number, selected: string[], profile = false) {
   const angle = Math.round(yaw * 1e8) / 1e8;
   const dx = Math.sin(angle),
     dz = Math.cos(angle);
-  const pitch = profile ? 0 : 0.255;
+  const pitch = profile ? 0.22 : 0.255;
   const cp = Math.cos(pitch),
     sp = Math.sin(pitch);
-  const scale = profile ? Math.min(width / 660, height / 264) : Math.min(width / 539, height / 265);
+  const scale = profile ? Math.min(width / 620, height / 255) : Math.min(width / 539, height / 265);
   const cx = width / 2,
-    cy = height / 2 + scale * (profile ? 82 : 81);
+    cy = height / 2 + scale * (profile ? 65 : 81);
   const side = dz >= 0 ? 1 : -1,
     end = dx >= 0 ? 1 : -1;
   const active = new Set(selected);
@@ -347,17 +352,6 @@ export function drawCar(c: Context, width: number, height: number, yaw: number, 
       c.restore();
     },
   );
-  if (profile) {
-    const [x, y] = project([0, 0, 0]);
-    c.save();
-    c.translate(x, y);
-    c.scale(scale * 226, scale * 5);
-    const g = c.createRadialGradient(0, 0, 0.05, 0, 0, 1);
-    g.addColorStop(0, '#455b695a');
-    g.addColorStop(1, '#455b6900');
-    disc(c, 0, 0, 1, g);
-    c.restore();
-  }
   drawMirror(-side, false);
   // Wheels are painted before the cut-out wings and wrap-around bumpers.
   for (const sign of [-side, side])

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import carProfileUrl from './assets/car-profile.webp';
 
 const CarOrbit = lazy(() => import('./CarOrbit').then(({ CarOrbit }) => ({ default: CarOrbit })));
 
@@ -49,11 +50,11 @@ export function CarMap(props: CarMapProps) {
 }
 
 function SideMap({ selected, onSelect }: CarMapProps) {
-  const poster = <img className="vehicle" src={`${import.meta.env.BASE_URL}car-profile.webp`} alt="Автомобиль сбоку, передняя часть справа" width="900" height="360" draggable="false"/>;
+  const poster = <img className="vehicle" src={carProfileUrl} alt="Автомобиль сбоку, видна задняя часть" width="900" height="360" draggable="false"/>;
   return <div className="car-map-canvas">
     {selected.length ? <ErrorBoundary fallback={poster}><Suspense fallback={poster}><CarOrbit profile selected={selected}/></Suspense></ErrorBoundary> : poster}
     <svg className="map-connectors" viewBox="0 0 900 360" aria-hidden="true">
-      <path d="M700 34V118L665 162M850 200H800L760 183M650 326V279M260 326V279M450 34V88M450 326V247"/>
+      <path d="M700 34V55L660 90M850 200H805L767 178M650 326V285L690 215M260 326L342 283L366 264M450 34V104M450 326V245"/>
     </svg>
     {nodes.map((node) => <button key={node.id} className={`map-pin ${selected.includes(node.id) ? 'is-active' : ''}`} style={{ left: `${node.x / 9}%`, top: `${node.y / 3.6}%` }} onClick={() => onSelect(node.id)} aria-label={`Показать раздел: ${node.name}`} aria-pressed={selected.includes(node.id)}><span>{node.number}</span><span className="pin-tooltip">{node.name}</span></button>)}
   </div>;
