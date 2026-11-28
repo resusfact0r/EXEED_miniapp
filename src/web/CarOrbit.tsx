@@ -76,7 +76,8 @@ export function CarOrbit({ selected, profile = false }: { selected: string[]; pr
     if (!drag || drag.id !== event.pointerId) return;
     const width = event.currentTarget.clientWidth;
     if (!width) return;
-    const distance = event.clientX - drag.x;
+    // Increasing yaw moves the visible side to the left on the canvas.
+    const distance = drag.x - event.clientX;
     drag.x = event.clientX;
     if (distance) rotate(distance * fullTurn / width);
   }

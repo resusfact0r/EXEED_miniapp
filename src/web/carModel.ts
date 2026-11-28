@@ -48,6 +48,16 @@ function disc(c: Context, x: number, y: number, radius: number, color: string | 
 
 const axles = [-145, 143];
 const cabinBase = 111;
+// The liftgate and both wraparound lamps share these edges.
+const rear = { endX: -232, shoulderX: -212, halfWidth: 78, shoulderWidth: 91, deckY: 104, shoulderY: 110 };
+const rearLamp = { top: 101, bottom: 94, strip: 99, shoulderTop: 108, shoulderBottom: 103, shoulderStrip: 106.5 };
+const beltline = {
+  quarter: [-202, 117],
+  rearDoor: [-117, 117],
+  pillar: [-31, 114],
+  frontDoor: [91, 114],
+} as const;
+const beltlinePath = Object.values(beltline).map(([x, y]) => `${x} ${y}`).join(' L');
 const cabinSide =
   (side: number): Plane =>
   (x, y) => [x, y, side * (88 - 0.29 * (y - cabinBase))];
@@ -56,6 +66,7 @@ const wheelFace =
   (x, y) => [axle + x, 43 + y, z * side];
 
 function coachwork(c: Context, blue: boolean) {
+  const { rearDoor, pillar, frontDoor } = beltline;
   const coat = finish(c, 29, 121, [
     [0, '#253b46'],
     [0.15, '#475e6b'],
@@ -65,7 +76,7 @@ function coachwork(c: Context, blue: boolean) {
     [1, blue ? '#83c6ff' : '#c6d6d9'],
   ]);
   const skin =
-    'M-212 104 Q-213 114 -201 118 Q-147 120 -96 117 Q39 109 94 114 Q162 117 206 108 Q215 105 215 96 L215 48 Q214 36 199 33 L193 33 C192 66 175 94 144 94 C113 94 94 69 94 35 L-96 35 C-97 69 -117 94 -145 94 C-176 94 -194 66 -195 34 L-204 36 Q-215 39 -215 55 Z';
+    `M${rear.shoulderX} ${rear.shoulderY} Q-208 116 ${beltlinePath} Q162 117 206 108 Q215 105 215 96 L215 48 Q214 36 199 33 L193 33 C192 66 175 94 144 94 C113 94 94 69 94 35 L-96 35 C-97 69 -117 94 -145 94 C-176 94 -194 66 -195 34 L-204 36 Q-215 39 -215 55 Z`;
   panel(c, skin, coat, '#536974', 0.85);
   c.save();
   c.clip(path(skin));
@@ -73,11 +84,12 @@ function coachwork(c: Context, blue: boolean) {
   panel(c, 'M-93 50 Q-11 44 100 64 Q48 49 -92 42Z', '#425e6b');
   seam(
     c,
-    'M-114 116 Q-126 102 -115 85 L-93 45 Q-91 40 -82 40 L-29 40 M-25 114 Q-33 86 -29 43 Q-29 40 -24 40 H75 Q81 40 85 53 L93 90 Q96 107 91 114',
+    `M${rearDoor.join(' ')} Q-126 102 -115 85 L-93 45 Q-91 40 -82 40 L-29 40
+     M${pillar.join(' ')} Q-36 86 -29 43 Q-29 40 -24 40 H75 Q81 40 85 53 L93 90 Q96 107 ${frontDoor.join(' ')}`,
     '#354e5b',
     1.15,
   );
-  seam(c, 'M-24 109 Q-30 83 -27 49 M90 103 L84 67', '#c6d6da', 0.62);
+  seam(c, 'M-29 110 Q-34 83 -27 49 M90 103 L84 67', '#c6d6da', 0.62);
   for (const x of [-99, -14]) {
     panel(c, 'M' + x + ' 99h13l-2 -2h-11z', '#2c424f');
     c.fillStyle = '#c7d7d9';
@@ -94,15 +106,16 @@ function coachwork(c: Context, blue: boolean) {
     seam(c, 'M-48 1 C-46 31 -25 50 0 50 C23 50 43 34 48 9', '#9daeb4', 1);
     c.restore();
   }
-  panel(c, 'M-211 108 L-179 110 L-183 106 L-211 103Z', '#ab3a44');
+  panel(c, `M${rear.shoulderX} ${rearLamp.shoulderTop} L-179 110 L-183 105 L${rear.shoulderX} ${rearLamp.shoulderBottom}Z`, '#a03e4d');
+  seam(c, `M${rear.shoulderX} ${rearLamp.shoulderStrip} L-181 108.4`, '#ff9395', 1.9);
   panel(c, 'M184 109 L209 106 L214 103 L202 104Z', '#e9ffff');
 }
 
 function glazing(c: Context) {
-  const frame =
-    'M-203 116 Q-191 121 -181 135 L-162 155 Q-155 165 -138 168 Q-67 176 1 168 Q19 166 39 152 L95 115 Q98 112 90 111 Q-48 110 -203 116Z';
+  const { rearDoor, pillar, frontDoor, quarter } = beltline;
+  const frame = `M${beltlinePath} Q65 133 39 152 Q19 166 1 168 Q-67 176 -138 168 Q-155 165 -162 155 L-181 135 Q-191 121 ${quarter.join(' ')}Z`;
   panel(c, frame, '#738c99', '#54717e', 1.4);
-  const window = 'M-186 120 L-158 154 Q-150 162 -136 164 Q-67 171 0 164 Q15 162 34 150 L82 117 Q-30 115 -186 120Z';
+  const window = `M-186 121 L-158 154 Q-150 162 -136 164 Q-67 171 0 164 Q15 162 34 150 L82 118 L${pillar[0]} 118 L${rearDoor[0]} 121Z`;
   panel(
     c,
     window,
@@ -118,11 +131,12 @@ function glazing(c: Context) {
   c.save();
   c.clip(path(window));
   panel(c, 'M-177 121 Q-76 151 39 147 L51 154 Q-75 160 -177 123Z', '#77929d');
-  panel(c, 'M-138 115L-116 170H-110L-129 114Z', '#243744');
-  panel(c, 'M-36 114L-39 170L-30 169L-28 114Z', '#223642');
-  seam(c, 'M-134 119 L-115 164 M-33 118 L-35 166', '#8aa0a9', 1);
+  panel(c, `M${rearDoor[0] - 4} 116 L-104 170 H-96 L${rearDoor[0] + 4} 116Z`, '#243744');
+  panel(c, `M${pillar[0] - 4} 114 L-39 170 L-30 169 L${pillar[0] + 4} 114Z`, '#223642');
+  seam(c, `M${rearDoor.join(' ')} L-101 166 M${pillar.join(' ')} L-35 166`, '#8aa0a9', 1);
   c.restore();
-  seam(c, 'M-190 119 Q-52 112 88 115 M-171 149 Q-155 169 -135 168 Q-56 175 4 167', '#dae3e4', 1.8);
+  seam(c, `M${beltlinePath} M-171 149 Q-155 169 -135 168 Q-56 175 4 167`, '#dae3e4', 1.8);
+  for (const [x, y] of [rearDoor, pillar, frontDoor]) seam(c, `M${x} ${y} v3`, '#536974', 0.9);
 }
 
 function alloy(c: Context) {
@@ -152,9 +166,12 @@ function alloy(c: Context) {
 }
 
 function fascia(c: Context, front: boolean, blue: boolean) {
+  const { halfWidth, deckY } = rear;
   panel(
     c,
-    'M-79 99 Q-77 108 -62 108 H62 Q77 108 79 99 L80 48 Q78 35 67 34 Q0 30 -67 34 Q-78 35 -80 48Z',
+    front
+      ? 'M-79 99 Q-77 108 -62 108 H62 Q77 108 79 99 L80 48 Q78 35 67 34 Q0 30 -67 34 Q-78 35 -80 48Z'
+      : `M-${halfWidth} ${deckY} H${halfWidth} V41 Q76 34 67 34 Q0 30 -67 34 Q-76 34 -${halfWidth} 41Z`,
     finish(c, 32, 111, [
       [0, '#344953'],
       [0.32, blue ? '#4489c1' : '#718996'],
@@ -190,8 +207,9 @@ function fascia(c: Context, front: boolean, blue: boolean) {
     }
     panel(c, 'M-17 72 H17 V64 H-17Z', '#23333a', '#94a7ae', 0.7);
   } else {
-    panel(c, 'M-77 102 Q0 106 77 102 L73 95 Q0 101 -73 95Z', '#612f3b');
-    seam(c, 'M-74 101 Q0 105 74 101', '#ff8d8d', 1.9);
+    const { top, bottom, strip } = rearLamp;
+    panel(c, `M-${halfWidth} ${top} Q0 103 ${halfWidth} ${top} V${bottom} Q0 96 -${halfWidth} ${bottom}Z`, '#a03e4d');
+    seam(c, `M-${halfWidth} ${strip} Q0 101 ${halfWidth} ${strip}`, '#ff9395', 1.9);
     panel(c, 'M-30 83 Q0 85 30 83 L23 68 H-23Z', '#657e89');
     panel(c, 'M-17 80 H17 V72 H-17Z', '#c6d3d6');
   }
@@ -199,20 +217,25 @@ function fascia(c: Context, front: boolean, blue: boolean) {
   seam(c, 'M-57 40 Q0 33 57 40', '#b6c6cd', 2.2);
 }
 
-function mirror(c: Context, active: boolean) {
-  panel(c, 'M-14 -9 L-5 -7 L-1 -1 L-7 2Z', active ? '#08645f' : '#344954');
+const mirrorOutline = [
+  [-13, -3], [-13, 3], [-8, 7], [4, 8], [13, 5], [15, 1], [13, -4], [4, -6], [-7, -6],
+] as const;
+const mirrorSweep = 0.22;
+const mirrorTilt = 0.07;
+
+function mirrorGlass(c: Context, highlighted: boolean) {
   panel(
     c,
-    'M-10 1 Q-7 9 8 9 Q16 8 15 2 L12 -3 Q4 -6 -6 -3Z',
-    finish(c, -5, 10, [
-      [0, active ? '#086964' : '#344b57'],
-      [0.45, active ? '#0cb8a8' : '#7a929e'],
-      [1, active ? '#64efda' : '#c2d3d8'],
+    'M-11 -2 V2 L-7 5 L4 6 L11 3 L12 0 L11 -2 L4 -4 H-6Z',
+    finish(c, -4, 6, [
+      [0, highlighted ? '#20a6a0' : '#698994'],
+      [0.55, highlighted ? '#76d8d3' : '#9cb8c4'],
+      [1, '#c6e6ef'],
     ]),
-    active ? '#005c58' : '#425a67',
-    1.3,
+    highlighted ? '#0b5757' : '#354c59',
+    1.2,
   );
-  seam(c, 'M-6 -1 Q4 -3 12 0', active ? '#baffef' : '#d7e5e9', 1);
+  panel(c, 'M-10 2 L-6 4.3 L4 5 L10 2.6 L5 2.1 L-8 1.2Z', '#d9f3ff');
 }
 
 export function drawCar(c: Context, width: number, height: number, yaw: number, selected: string[], profile = false) {
@@ -265,35 +288,46 @@ export function drawCar(c: Context, width: number, height: number, yaw: number, 
     c.stroke();
   }
   const blue = active.has('body');
-  function drawMirror(sign: number, highlighted: boolean) {
-    const root: Point = [70, 123, 87 * sign],
-      tip: Point = [72, 129, 106 * sign];
-    line([root, tip], highlighted ? '#066b68' : '#314954', 5);
-    // A rounded housing with width in both axes remains visible head-on.
-    const outline = [
-      [-12, -5],
-      [-7, -9],
-      [6, -9],
-      [12, -4],
-      [11, 4],
-      [5, 8],
-      [-8, 7],
-      [-13, 3],
+  function drawMirror(sideSign: number, highlighted: boolean) {
+    // Both glass faces point aft. The slight outward sweep is mirrored at the centerline.
+    const point = (fromGlass: number, u: number, v: number): Point => [
+      64 + fromGlass + mirrorSweep * u + mirrorTilt * v,
+      129 + v,
+      (106 + u) * sideSign,
     ];
-    const shell = (y: number, k: number): Point[] => outline.map(([x, z]) => [72 + x * k, y, (107 + z * k) * sign]);
-    const low = shell(126, 0.85),
-      high = shell(134, 1);
-    for (let i = 0; i < low.length; i++) {
-      const j = (i + 1) % low.length;
-      if (depth(low[i]) + depth(low[j]) > 2 * depth([72, 126, 107 * sign]))
-        poly([low[i], low[j], high[j], high[i]], highlighted ? '#008e86' : '#647e8a');
+    const shell = (fromGlass: number, size: number) =>
+      mirrorOutline.map(([u, v]) => point(fromGlass, u * size, v * size));
+    const rim = shell(0, 1);
+    const shoulder = shell(7, 0.98);
+    const nose = shell(17, 0.57);
+    const edge = highlighted ? '#146d68' : '#475c67';
+    const upper = highlighted ? '#48ceb7' : '#9eb6c0';
+    const lower = highlighted ? '#00877f' : '#617f8b';
+    line([[70, 121, 86 * sideSign], point(8, -3, -4)], edge, 4.8);
+
+    function visible(a: Point, b: Point, d: Point) {
+      const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const [vx, vy, vz] = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+      const normal: Point = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+      return sideSign * depth(normal) > 0;
     }
-    poly(high, highlighted ? '#4cdbc6' : '#c4d3d8');
-    if (Math.abs(dz) > 0.15)
-      plane(
-        (x, y) => [72 + x, 128 + y, 115 * sign],
-        () => mirror(c, highlighted),
-      );
+    for (const [back, front] of [[rim, shoulder], [shoulder, nose]]) {
+      for (let i = 0; i < back.length; i++) {
+        const next = (i + 1) % back.length;
+        if (visible(back[i], back[next], front[i])) {
+          const top = (back[i][1] + back[next][1]) / 2 > 128;
+          poly([back[i], back[next], front[next], front[i]], top ? upper : lower);
+        }
+      }
+    }
+    const glassVisible = (-dx + mirrorSweep * sideSign * dz) * cp + mirrorTilt * sp > 0;
+    if (glassVisible) {
+      poly(rim, edge);
+      plane((u, v) => point(0, u, v), () => mirrorGlass(c, highlighted));
+    } else {
+      poly(nose, upper);
+      line([point(17, -4.5, 0), point(17, 6, 1.2)], highlighted ? '#b5faf0' : '#deeff0', 1.25);
+    }
   }
 
   c.clearRect(0, 0, width, height);
@@ -343,42 +377,56 @@ export function drawCar(c: Context, width: number, height: number, yaw: number, 
       }
       if (sign === side) plane(outer, () => alloy(c));
     }
-  // Corner returns bridge the narrower fascias to the shoulder and hood.
-  for (const e of [-1, 1])
-    for (const s of [-1, 1]) {
-      if (e * dx * 0.65 + s * dz * 0.75 < 0) continue;
-      const p = (x: number, y: number, z: number): Point => [e * x, y, s * z];
-      const corner: Plane = (t, y) => [e * (212 + (20 * t) / 100), y, s * (91 - (13 * t) / 100)];
-      plane(corner, () =>
-        panel(
-          c,
-          'M0 106 L100 101 V35 L0 33Z',
-          finish(c, 33, 108, [
-            [0, '#394e58'],
-            [0.22, '#657c89'],
-            [0.58, blue ? '#529ad3' : '#839aa4'],
-            [0.76, blue ? '#73baf0' : '#a6bac3'],
-            [1, '#b4c9d0'],
-          ]),
-        ),
+  // Rear quarters share the top edge of the liftgate and the ends of its light bar.
+  for (const sign of [-1, 1]) {
+    if (-dx * (rear.shoulderWidth - rear.halfWidth) + sign * dz * (rear.shoulderX - rear.endX) <= 0) continue;
+    const corner: Plane = (t, y) => [
+      rear.shoulderX + t * (rear.endX - rear.shoulderX),
+      y,
+      sign * (rear.shoulderWidth + t * (rear.halfWidth - rear.shoulderWidth)),
+    ];
+    const outerTop = corner(0, rear.shoulderY);
+    const innerTop = corner(1, rear.deckY);
+    poly([outerTop, innerTop, corner(1, 40), corner(0, 35)], blue ? '#659fcd' : '#8ba2ac');
+    poly([corner(0, 46), corner(1, 46), corner(1, 40), corner(0, 35)], '#364b56');
+    poly(
+      [corner(0, rearLamp.shoulderTop), corner(1, rearLamp.top), corner(1, rearLamp.bottom), corner(0, rearLamp.shoulderBottom)],
+      '#a03e4d',
+    );
+    line([corner(0, rearLamp.shoulderStrip), corner(1, rearLamp.strip)], '#ff9395', 1.9);
+  }
+  // Front corner returns bridge the narrower fascia to the hood.
+  for (const s of [-1, 1]) {
+    if (dx * 0.65 + s * dz * 0.75 < 0) continue;
+    const p = (x: number, y: number, z: number): Point => [x, y, s * z];
+    const corner: Plane = (t, y) => [212 + (20 * t) / 100, y, s * (91 - (13 * t) / 100)];
+    plane(corner, () => {
+      panel(
+        c,
+        'M0 106 L100 101 V35 L0 33Z',
+        finish(c, 33, 108, [
+          [0, '#394e58'],
+          [0.22, '#657c89'],
+          [0.58, blue ? '#529ad3' : '#839aa4'],
+          [0.76, blue ? '#73baf0' : '#a6bac3'],
+          [1, '#b4c9d0'],
+        ]),
       );
-      if (e === 1)
-        plane(corner, () => {
-          panel(c, 'M16 83 L84 80 L74 57 L26 53Z', '#354b57');
-          seam(c, 'M45 77 L43 60', '#b3c9d0', 2.6);
-        });
-      poly([p(213, 34, 91), p(232, 35, 76), p(232, 45, 79), p(213, 47, 91)], '#364b56');
-      poly([p(211, 98, 91), p(232, 94, 77), p(232, 100, 78), p(211, 106, 91)], e === 1 ? '#4b6875' : '#a03e4d');
-      line([p(210, 105, 91), p(232, 99, 77)], e === 1 ? '#eaffff' : '#ff9395', 2.1);
-    }
+      panel(c, 'M16 83 L84 80 L74 57 L26 53Z', '#354b57');
+      seam(c, 'M45 77 L43 60', '#b3c9d0', 2.6);
+    });
+    poly([p(213, 34, 91), p(232, 35, 76), p(232, 45, 79), p(213, 47, 91)], '#364b56');
+    poly([p(211, 98, 91), p(232, 94, 77), p(232, 100, 78), p(211, 106, 91)], '#4b6875');
+    line([p(210, 105, 91), p(232, 99, 77)], '#eaffff', 2.1);
+  }
   if (Math.abs(dz) > 0.0001)
     plane(
-      (x, y) => [x, y, 91 * side],
+      (x, y) => [x, y, rear.shoulderWidth * side],
       () => coachwork(c, blue),
     );
   if (Math.abs(dx) > 0.0001)
     plane(
-      (z, y) => [end * 232, y, z],
+      (z, y) => [end === 1 ? 232 : rear.endX, y, z],
       () => fascia(c, end === 1, blue),
     );
   const hoodColor = blue ? '#8ac9f4' : '#b4c7ce';
@@ -417,10 +465,10 @@ export function drawCar(c: Context, width: number, height: number, yaw: number, 
   poly(
     [
       [-202, 117, -89],
-      [-212, 115, -89],
-      [-232, 103, -77],
-      [-232, 103, 77],
-      [-212, 115, 89],
+      [rear.shoulderX, rear.shoulderY, -rear.shoulderWidth],
+      [rear.endX, rear.deckY, -rear.halfWidth],
+      [rear.endX, rear.deckY, rear.halfWidth],
+      [rear.shoulderX, rear.shoulderY, rear.shoulderWidth],
       [-202, 117, 89],
     ],
     hoodColor,
@@ -463,6 +511,14 @@ export function drawCar(c: Context, width: number, height: number, yaw: number, 
   if (end === -1 || sp > 1.12 * Math.abs(dx)) pane(false);
   if (Math.abs(dz) > 0.0001) {
     const sill = cabinSide(side);
+    const belt = Object.values(beltline);
+    const outer = ([x, y]: readonly [number, number]): Point => [x, y, rear.shoulderWidth * side];
+    // Carry the door cuts across the body shoulder to the bases of the window pillars.
+    poly([...belt.map(outer), ...belt.slice().reverse().map(([x, y]) => sill(x, y))], blue ? '#79b9e6' : '#a7bbc3');
+    for (const landmark of [beltline.rearDoor, beltline.pillar, beltline.frontDoor]) {
+      const [x, y] = landmark;
+      line([outer(landmark), sill(x, y)], '#536974', 0.95);
+    }
     poly(
       [sill(-203, 116), sill(-154, 166), [-156, 168, 71 * side], [-128, 168, 72 * side], sill(-125, 161)],
       blue ? '#84bfeb' : '#a7bac2',
