@@ -162,6 +162,7 @@ try {
 
   await scenario('3D car loads on demand, makes a full turn and keeps mobile category selection', () => fixture({ width: 320, height: 780, mobile: true }, async (page, state) => {
     await ready(page);
+    await page.addStyleTag({ content: '.car-orbit-canvas { width: 264px !important }' });
     assert.equal(state.orbitRequests, 0);
     assert.equal(await page.$('.car-orbit-canvas'), null);
     await page.evaluate(() => {
@@ -189,23 +190,84 @@ try {
       if (step === 0) assert.notEqual(await picture(), start);
     }
     assert.equal(await picture(), start, 'twelve 30-degree steps complete one turn');
+    await page.click('[aria-label="Повернуть влево"]');
+    await page.waitForFunction((initial) => document.querySelector('.car-orbit-canvas').toDataURL() !== initial, {}, start);
+    const side = await picture();
     await page.click('.car-orbit-controls button:nth-child(2)');
     await page.waitForFunction((initial) => document.querySelector('.car-orbit-canvas').toDataURL() === initial, {}, start);
     const target = await page.$eval('.car-orbit-canvas', (canvas) => {
       canvas.scrollIntoView({ block: 'center' });
       const rect = canvas.getBoundingClientRect();
-      return { x: rect.left + rect.width / 4, y: rect.top + rect.height / 2, distance: rect.width / 3 };
+      return { x: Math.round(rect.left + rect.width / 4), y: Math.round(rect.top + rect.height / 2), distance: rect.width / 12 };
     });
     await page.touchscreen.touchStart(target.x, target.y);
     await page.touchscreen.touchMove(target.x + target.distance, target.y);
     await page.touchscreen.touchEnd();
-    await page.waitForFunction((initial) => document.querySelector('.car-orbit-canvas').toDataURL() !== initial, {}, start);
+    await page.waitForFunction((expected) => document.querySelector('.car-orbit-canvas').toDataURL() === expected, {}, side);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     await page.click('.categories [data-part="engine"]');
     await page.waitForSelector('.assembly-map');
     await page.click('.car-view-controls button:first-child');
     assert.equal(await page.$('.car-orbit-canvas'), null);
     assert.equal(await page.$eval('.map-pin[aria-label="Показать раздел: Двигатель"]', (pin) => pin.getAttribute('aria-pressed')), 'true');
+  }));
+
+  await scenario('the car follows a mouse drag and its rear light bar joins both corners', () => fixture({}, async (page) => {
+    await ready(page);
+    await page.addStyleTag({ content: '.car-orbit-canvas { width: 600px !important }' });
+    await page.click('.car-view-controls button:nth-child(2)');
+    const canvas = '.car-orbit-canvas';
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector('.car-orbit-canvas');
+      return canvas?.width === 600 && canvas.getContext('2d').getImageData(300, 130, 1, 1).data[3] === 255;
+    });
+    const picture = () => page.$eval(canvas, (element) => element.toDataURL());
+    const waitForPicture = (expected) => page.waitForFunction((expected) => document.querySelector('.car-orbit-canvas').toDataURL() === expected, {}, expected);
+    const left = '[aria-label="Повернуть влево"]';
+    const start = await picture();
+    await page.click(left);
+    await page.waitForFunction((image) => document.querySelector('.car-orbit-canvas').toDataURL() !== image, {}, start);
+    const side = await picture();
+    await page.click('.car-orbit-controls button:nth-child(2)');
+    await waitForPicture(start);
+
+    const point = await page.$eval(canvas, (element) => {
+      element.scrollIntoView({ block: 'center' });
+      const rect = element.getBoundingClientRect();
+      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+    });
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    await page.mouse.move(point.x + 50, point.y, { steps: 5 });
+    await waitForPicture(side);
+    await page.mouse.move(point.x, point.y, { steps: 5 });
+    await page.mouse.up();
+    await waitForPicture(start);
+
+    for (let step = 1; step <= 5; step++) {
+      const previous = await picture();
+      await page.click(left);
+      await page.waitForFunction((image) => document.querySelector('.car-orbit-canvas').toDataURL() !== image, {}, previous);
+      if (step < 3) continue;
+      const lamp = await page.$eval(canvas, (element) => {
+        const { width, height } = element;
+        const { data } = element.getContext('2d').getImageData(0, 0, width, height);
+        const columns = [];
+        for (let x = 0; x < width; x++) {
+          for (let y = 0; y < height; y++) {
+            const i = (y * width + x) * 4;
+            const [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
+            if (a >= 200 && r > 130 && r > g + 32 && r > b + 24) {
+              columns.push(x);
+              break;
+            }
+          }
+        }
+        return { span: columns.at(-1) - columns[0] + 1, lit: columns.length };
+      });
+      assert.ok(lamp.span > 100);
+      assert.equal(lamp.lit, lamp.span, `rear lights should be continuous at ${30 - step * 30}°`);
+    }
   }));
 
   await scenario('engine and mirrors keep independent colors on the rotating mesh, in profile and on reload', () => fixture({ mode: 'live', path: '/?web=1&view=3d&category=engine,mirrors' }, async (page) => {
