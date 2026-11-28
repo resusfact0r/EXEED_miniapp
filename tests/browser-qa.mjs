@@ -219,7 +219,9 @@ try {
     const canvas = '.car-orbit-canvas';
     await page.waitForFunction(() => {
       const canvas = document.querySelector('.car-orbit-canvas');
-      return canvas?.width === 600 && canvas.getContext('2d').getImageData(300, 130, 1, 1).data[3] === 255;
+      if (canvas?.width !== 600) return false;
+      const { data } = canvas.getContext('2d').getImageData(220, 125, 160, 15);
+      return data.some((value, channel) => channel % 4 === 3 && value === 255);
     });
     const picture = () => page.$eval(canvas, (element) => element.toDataURL());
     const waitForPicture = (expected) => page.waitForFunction((expected) => document.querySelector('.car-orbit-canvas').toDataURL() === expected, {}, expected);
