@@ -96,6 +96,10 @@ async function fixture(options, run) {
           if (state.injectedProduct) return json({ items: [state.injectedProduct], total: 1, page: 1, pageSize: 12 });
           const params = url.searchParams;
           const filters = { query: params.get('query') ?? '', brand: params.get('brand') ?? '', model: params.get('model') ?? '', category: params.get('category') ?? '', page: Number(params.get('page') ?? 1), pageSize: Number(params.get('pageSize') ?? 12), sort: params.get('sort') ?? 'name', inStock: params.get('inStock') === 'true' };
+          if (state.emptyOnce && filters.query === state.emptyOnce) {
+            state.emptyOnce = null;
+            return json({ items: [], total: 0, page: 1, pageSize: 12 });
+          }
           if (state.slowQuery === filters.query) await wait(500);
           return json(filterWebProducts(state.products ?? snapshot.products, filters));
         }
@@ -431,6 +435,18 @@ try {
     await ready(page); assert.equal(await page.$eval('#vehicle-brand', (element) => element.value), ''); assert.equal(await page.$eval('#vehicle-model', (element) => element.value), '');
     assert.equal(new URL(page.url()).searchParams.get('category'), null);
     await page.goto(origin + '/?page=999999', { waitUntil: 'networkidle0' }); await ready(page); assert.equal(new URL(page.url()).searchParams.get('page'), null);
+  }));
+
+  await scenario('first brake pad selection recovers from a transient empty page', () => fixture({ mode: 'live', emptyOnce: 'колодки', width: 390, mobile: true }, async (page, state) => {
+    await ready(page);
+    await page.click('[aria-label="Показать раздел: Тормозная система"]');
+    await page.waitForSelector('.assembly-parts button');
+    await page.click('.assembly-parts button');
+    await page.waitForFunction(() => document.querySelector('.assembly-parts .is-selected') && !document.querySelector('.product-loading'));
+    const expected = filterWebProducts(snapshot.products, { category: 'brakes', query: 'колодки', pageSize: 12 });
+    assert.ok(expected.total > 0);
+    assert.deepEqual(await codes(page), expected.items.map(({ code }) => code));
+    assert.equal(state.requests.filter((path) => new URL(path, origin).searchParams.get('query') === 'колодки').length, 2);
   }));
 
   await scenario('slow prior search responses cannot overwrite a newer search', () => fixture({ mode: 'live', slowQuery: 'фильтр' }, async (page) => {

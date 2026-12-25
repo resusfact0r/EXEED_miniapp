@@ -99,9 +99,10 @@ function Store() {
   useEffect(() => {
     if (!catalog) return;
     let active = true;
+    const controller = new AbortController();
     let redirected = false;
     setLoading(true); setError('');
-    findProducts(filters, catalog.source).then((result) => {
+    findProducts(filters, catalog.source, controller.signal).then((result) => {
       if (!active) return;
       if ((filters.page ?? 1) > Math.max(1, Math.ceil(result.total / 12))) { redirected = true; setFilters((current) => ({ ...current, page: 1 })); return; }
       setItems(result.items); setTotal(result.total);
@@ -110,7 +111,7 @@ function Store() {
     const values = { brand: filters.brand, model: filters.model, category: filters.category, q: filters.query, page: filters.page === 1 ? '' : String(filters.page), sort: filters.sort === 'name' ? '' : filters.sort, stock: filters.inStock ? '1' : '' };
     for (const [key, value] of Object.entries(values)) { if (value) params.set(key, value); else params.delete(key); }
     history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`);
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [catalog, filters]);
 
   useEffect(() => {
