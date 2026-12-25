@@ -43,15 +43,27 @@ async function snapshot() {
   return snapshotPromise;
 }
 
-async function live<T>(path: string): Promise<T> {
+class TemporaryCatalogError extends Error {}
+
+async function live<T>(path: string, signal?: AbortSignal): Promise<T> {
+  if (signal?.aborted) throw signal.reason;
   const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal?.addEventListener('abort', cancel);
   // A read that waits for the server to rebuild its catalog can take more than five seconds.
   const timeout = setTimeout(() => controller.abort(), 10_000);
   try {
-    const response = await fetch(`${base}/web/${path}`, { signal: controller.signal });
+    const response = await fetch(`${base}/web/${path}`, { signal: controller.signal, cache: 'no-store' });
+    if (response.status >= 500 || response.status === 408) throw new TemporaryCatalogError();
     if (!response.ok) throw new Error(`Catalog HTTP ${response.status}`);
     return await response.json();
-  } finally { clearTimeout(timeout); }
+  } catch (error) {
+    if (!signal?.aborted && (controller.signal.aborted || error instanceof TypeError)) throw new TemporaryCatalogError();
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', cancel);
+  }
 }
 
 export async function loadCatalog(): Promise<CatalogSession> {
@@ -63,14 +75,26 @@ export async function loadCatalog(): Promise<CatalogSession> {
   catch { const data = await snapshot(); return { metadata: data.metadata, source: 'snapshot' as const, sourceDate: data.sourceDate }; }
 }
 
-export async function findProducts(filters: WebFilters, source: CatalogSource) {
+export async function findProducts(filters: WebFilters, source: CatalogSource, signal?: AbortSignal) {
   if (source === 'live') {
     const params = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => { if (value !== undefined && value !== '') params.set(key, String(value)); });
     // A live outage must be visible, rather than silently showing old stock as live.
-    const result = await live<ReturnType<typeof filterWebProducts>>(`products?${params}`);
-    if (!Array.isArray(result.items) || !result.items.every(validProduct) || !Number.isSafeInteger(result.total) || result.total < 0) throw new Error('Некорректный ответ каталога');
-    return result;
+    const request = async () => {
+      const result = await live<ReturnType<typeof filterWebProducts>>(`products?${params}`, signal);
+      if (!Array.isArray(result.items) || !result.items.every(validProduct) || !Number.isSafeInteger(result.total) || result.total < 0) throw new Error('Некорректный ответ каталога');
+      if (result.total > 0 && !result.items.length && (filters.page ?? 1) === 1) throw new TemporaryCatalogError();
+      return result;
+    };
+    try {
+      const first = await request();
+      if (first.total || !filters.category || !filters.query || (filters.page ?? 1) !== 1) return first;
+    } catch (error) {
+      if (!(error instanceof TemporaryCatalogError)) throw error;
+    }
+    // Confirm an empty subcategory once, keeping the loading indicator visible.
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    return request();
   }
   return filterWebProducts((await snapshot()).products, filters);
 }
